@@ -261,25 +261,37 @@ function createSamplerLayer(layer, destination) {
 
 /**
  * Additive voice bank: one sine (by default) synth per declared partial.
- * A partial is `{ ratio, gain, envelope?, detune?, velocityCurve?, oscillator? }`:
- * `ratio` multiplies the played note's frequency, `gain` is the partial's level
- * in dB, and `velocityCurve` exponentiates the note velocity for that partial
- * alone, so upper partials can speak only on hard hits (the shape of a struck
- * string) while the fundamental answers every touch. Partials without their
- * own envelope share the layer envelope.
+ * A partial is `{ ratio, gain, envelope?, detune?, velocityCurve?, oscillator?,
+ * decayPerOctave?, decayReference? }`: `ratio` multiplies the played note's
+ * frequency, `gain` is the partial's level in dB, and `velocityCurve`
+ * exponentiates the note velocity for that partial alone, so upper partials
+ * can speak only on hard hits (the shape of a struck string) while the
+ * fundamental answers every touch. Partials without their own envelope share
+ * the layer envelope.
+ *
+ * `decayPerOctave` (partial or layer; 1 = off) scales the envelope decay with
+ * the played pitch: the effective decay is the declared decay multiplied by
+ * `decayPerOctave` raised to the octaves between the note and
+ * `decayReference` (a note name or frequency, default C4). Real strings ring
+ * far longer in the bass than in the treble, and a fixed per-partial decay
+ * cannot say that; with 0.55, a note two octaves below the reference rings
+ * about 3.3x longer and two octaves above about 0.3x as long. The scaled
+ * decay is set on the partial's synth immediately before each attack —
+ * already-sounding voices keep the decay they were struck with.
  */
 class AdditiveVoiceBank {
   constructor(layer, input) {
     this._layer = layer;
     this._partials = (layer.partials ?? [{ ratio: 1 }]).map(partial => {
+      const envelope = normalizeEnvelope(partial.envelope ?? layer.envelope, {
+        attack: 0.01,
+        decay: 0.3,
+        sustain: 0.6,
+        release: 1.0
+      });
       const synth = new Tone.PolySynth(Tone.Synth, {
         oscillator: { type: partial.oscillator ?? 'sine' },
-        envelope: normalizeEnvelope(partial.envelope ?? layer.envelope, {
-          attack: 0.01,
-          decay: 0.3,
-          sustain: 0.6,
-          release: 1.0
-        }),
+        envelope,
         detune: partial.detune ?? layer.detune ?? 0,
         volume: partial.gain ?? 0,
         maxPolyphony: layer.maxPolyphony ?? 24
@@ -289,6 +301,11 @@ class AdditiveVoiceBank {
         ratio: partial.ratio ?? 1,
         velocityCurve: partial.velocityCurve ?? 1,
         hasOwnEnvelope: partial.envelope != null,
+        baseDecay: envelope.decay,
+        decayPerOctave: partial.decayPerOctave ?? layer.decayPerOctave ?? 1,
+        decayReferenceFreq: Tone.Frequency(
+          partial.decayReference ?? layer.decayReference ?? 'C4'
+        ).toFrequency(),
         synth
       };
     });
@@ -302,8 +319,19 @@ class AdditiveVoiceBank {
     return Math.min(1, Math.max(0.0001, Math.pow(velocity ?? 1, curve)));
   }
 
+  /** Set the pitch-scaled decay on partials that declare it, before an attack. */
+  _applyDecayScaling(partial, note) {
+    if (partial.decayPerOctave === 1) return;
+    const freq = Tone.Frequency(note).toFrequency();
+    const octaves = Math.log2(freq / partial.decayReferenceFreq);
+    const decay = Math.min(60, Math.max(0.01,
+      partial.baseDecay * Math.pow(partial.decayPerOctave, octaves)));
+    partial.synth.set({ envelope: { decay } });
+  }
+
   triggerAttack(note, time, velocity = 1) {
     this._partials.forEach(partial => {
+      this._applyDecayScaling(partial, note);
       partial.synth.triggerAttack(
         this._partialFrequency(note, partial.ratio),
         time,
@@ -320,6 +348,7 @@ class AdditiveVoiceBank {
 
   triggerAttackRelease(note, duration = '8n', time, velocity = 1) {
     this._partials.forEach(partial => {
+      this._applyDecayScaling(partial, note);
       partial.synth.triggerAttackRelease(
         this._partialFrequency(note, partial.ratio),
         duration,
@@ -777,7 +806,7 @@ export class Instrument {
    * @param {Object[]} [options.layers] - Composite layer descriptors. A layer's
    * `type` picks its synthesis family: 'synth' (the default oscillator voice),
    * 'additive' (stacked partials, each `{ ratio, gain, envelope?, detune?,
-   * velocityCurve? }` under `partials`), 'subtractive' (an oscillator through
+   * velocityCurve?, decayPerOctave?, decayReference? }` under `partials`), 'subtractive' (an oscillator through
    * an enveloped resonant filter: `oscillator`, `filter`, `filterEnvelope`,
    * `envelope`), 'fm' (a frequency-modulation voice: `harmonicity`,
    * `modulationIndex`, `modulation`, `modulationEnvelope`), 'sampler'

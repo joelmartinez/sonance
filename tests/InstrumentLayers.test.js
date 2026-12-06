@@ -242,6 +242,31 @@ describe('Sonance Instrument synthesis layers', () => {
     expect(partials[2].releases).toEqual([{ note: 440 * 3.01, time: 2 }]);
   });
 
+  test('additive partial decay scales with pitch when decayPerOctave is declared', () => {
+    const instrument = new Instrument({
+      layers: [{
+        type: 'additive',
+        partials: [
+          { ratio: 1, gain: 0, envelope: { attack: 0.003, decay: 4, sustain: 0, release: 0.12 }, decayPerOctave: 0.5, decayReference: 'C4' },
+          { ratio: 2, gain: -6, envelope: { attack: 0.003, decay: 2, sustain: 0, release: 0.12 } }
+        ]
+      }]
+    });
+
+    const [scaled, plain] = MockPolySynth.instances;
+    instrument.triggerAttack('C4', 1, 1);
+    // At the reference pitch the declared decay is used unchanged.
+    expect(scaled.setCalls).toEqual([{ envelope: { decay: 4 } }]);
+    instrument.triggerAttack('C5', 2, 1);
+    // One octave up at 0.5 per octave: the decay halves.
+    expect(scaled.setCalls[1]).toEqual({ envelope: { decay: 2 } });
+    instrument.triggerAttack('C3', 3, 1);
+    // One octave down: it doubles — bass strings ring longer.
+    expect(scaled.setCalls[2]).toEqual({ envelope: { decay: 8 } });
+    // A partial that declares no scaling is never touched.
+    expect(plain.setCalls ?? []).toEqual([]);
+  });
+
   test('fm layer builds a PolySynth of FMSynth with the declared FM parameters', () => {
     const instrument = new Instrument({
       layers: [{

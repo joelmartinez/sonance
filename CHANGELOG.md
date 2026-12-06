@@ -6,6 +6,15 @@ All notable changes to Sonance are recorded in this file. The format follows Kee
 
 ### Added
 
+- Three synthesis families as first-class Instrument layer types, so a sound is designed by declaring its family and parameters instead of wiring synths by hand: `additive` (stacked partials, each with its own ratio, gain in dB, envelope, detune, and velocity curve — the upper partials can answer only hard hits, the shape of a struck string), `subtractive` (one oscillator per voice through a resonant filter with its own cutoff envelope, declared in the MonoSynth convention of a base frequency plus octaves of sweep), and `fm` (a Tone.FMSynth voice declared by harmonicity, modulation index, and carrier/modulator envelopes — the electric-piano, bell, and metallic-bass territory of the Yamaha FM chips). `Instrument.setOscillator` and `setEnvelope` now reach the new families alongside `synth`, and the library-usage docs describe the full layer vocabulary.
+- A per-layer `velocityRange: [min, max]`: a layer only answers attacks whose velocity (after the layer's own velocity scaling) falls inside the window, which makes velocity-split designs — layered samples, a hammer layer that speaks only on hard hits — expressible in a single instrument. Releases are never gated, so a sounded note always releases.
+
+### Fixed
+
+- A transposed or fixed-note layer now releases the pitch it actually attacked. Releases previously carried the originally requested note, so a layer sounding an octave up (a piano's octave layer, say) was told to release a pitch it never played and could be left ringing.
+
+### Added
+
 - The documentation site (roadmap DOCS): a Chloroplast site under `docs/` in the Modulator docs' per-site pattern, with a GitHub Pages workflow, covering install, concepts, and library usage. Its pages run the real library live — the quickstart built and played in the page, note sequences timed by the library's own MIDI helpers, and a real `@codecube/modulator` system injected into a real engine — with the library delivered to the pages as bundled ES module files under `docs/source/assets/`.
 - The modulation dependency is declared (roadmap M1): `@codecube/modulator` at ^0.1.0 is an optional peer dependency, so a consumer who wants modulation has a declared, versioned path — today, installing from a checkout of its GitHub repo as the README's Modulation section describes — and a consumer who does not is never forced to install it. Sonance itself still imports nothing for modulation; the system is injected through the engine options exactly as before, and a real `ModulationSystem` from that package satisfies the contract with no adapter.
 

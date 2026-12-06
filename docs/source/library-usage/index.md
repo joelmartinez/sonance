@@ -47,6 +47,44 @@ await track.play();
 
 A whole soundtrack can also come from data: `loadSoundtrack(engine, definition)` builds the soundtrack a plain object describes — the shape a soundtrack JSON file holds — and returns it ready to play.
 
+## Instrument layers
+
+An `Instrument` is a stack of layers, and each layer's `type` names its synthesis family. A sound is designed by declaring the family and its parameters; the instrument builds the voices. The families are:
+
+- `synth` — the plain oscillator voice (the default when no layers are declared): `oscillator`, `envelope`, `detune`, `maxPolyphony`, and an optional monophonic `pitchEnvelope`.
+- `additive` — stacked partials, one sine voice per entry in `partials`. Each partial declares a `ratio` (a multiple of the played note's frequency), a `gain` in dB, and optionally its own `envelope`, `detune`, and `velocityCurve` — the curve exponentiates the note's velocity for that partial alone, so the upper partials can speak only on hard hits while the fundamental answers every touch. Organs, glass, and choir-like sounds live here, and so does the decay shape of a struck string.
+- `subtractive` — one oscillator per voice through a resonant filter: `oscillator`, a `filter` (`type`, `frequency`, `rolloff`, `Q`), an amplitude `envelope`, and an optional `filterEnvelope` — an ADSR plus a `baseFrequency` and `octaves`, the MonoSynth convention, sweeping the cutoff from its base up by that many octaves on every note. Analog keys, basses, and pads live here.
+- `fm` — a frequency-modulation voice in the Yamaha tradition: `harmonicity` (the modulator-to-carrier frequency ratio), `modulationIndex` (brightness depth), the carrier `oscillator`, the `modulation` oscillator type, and the `envelope` / `modulationEnvelope` pair. Electric pianos, bells, and metallic basses live here.
+- `sampler` — recorded audio mapped across the keyboard: `urls` (note name to file), `baseUrl`, `attack`, `release`, `curve`.
+- `noise`, `metal`, and `membrane` — the percussion voices: a filtered noise burst, a metallic FM cluster, and a membrane drum.
+
+Every layer also accepts `volume` (dB), its own `effects`, `transpose` (semitones), `velocity` (a level scale), and `velocityRange: [min, max]` — the layer only answers attacks whose velocity falls inside the window, which is how velocity-split designs (layered samples, a hammer layer that speaks only on hard hits) are expressed in one instrument. Releases are never gated: a note that sounded always releases.
+
+```js
+const keys = new Instrument({
+  layers: [
+    {
+      type: 'fm',
+      harmonicity: 14,
+      modulationIndex: 22,
+      envelope: { attack: 0.001, decay: 0.4, sustain: 0, release: 0.6 },
+      modulationEnvelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.4 }
+    },
+    // A felt body under the FM tine, answering only soft playing.
+    {
+      type: 'additive',
+      velocityRange: [0, 0.5],
+      partials: [
+        { ratio: 1, gain: -6 },
+        { ratio: 2, gain: -16, velocityCurve: 1.5 }
+      ],
+      envelope: { attack: 0.004, decay: 0.5, sustain: 0.1, release: 0.8 }
+    }
+  ],
+  effects: [{ type: 'chorus', wet: 0.25 }]
+});
+```
+
 ## Scenes
 
 `SonanceSceneManager` is a static helper, so scene work needs no instance: `listPresets()` returns the four built-in preset names, `getPreset(name)` returns one preset's definition, `applyScene(engine, definition)` builds a scene's sounds and soundtracks on an engine, and `validateScene(definition)` checks a definition first. The save, load, list, and delete methods store a reader's own scenes in the browser's local storage under the `sonance-scene:` prefix and no-op safely where local storage is unavailable, and the download and upload helpers move scene definitions as files. The core operations — listing presets, getting a preset, applying a scene, and validating — work anywhere, including outside a browser.

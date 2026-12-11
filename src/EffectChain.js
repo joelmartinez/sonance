@@ -1,5 +1,30 @@
 import * as Tone from 'tone';
 
+
+// Positional emitter options from an effect descriptor:
+// { id: 'emitter', type: 'panner', positionX, positionY, positionZ,
+//   refDistance, maxDistance, rolloffFactor, distanceModel, panningModel }.
+// The named node lands in modulationTargets.nodes under the descriptor id,
+// so a consumer can move the emitter with node.setPosition(x, y, z) while
+// the listener follows the camera. Defaults suit a room-scale scene in
+// metres: audible at the source, gone across a large hall.
+export function resolvePannerOptions(desc = {}) {
+  const finite = (value, fallback) =>
+    (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
+  const refDistance = Math.max(0.1, finite(desc.refDistance, 1.5));
+  return {
+    positionX: finite(desc.positionX, 0),
+    positionY: finite(desc.positionY, 0),
+    positionZ: finite(desc.positionZ, 0),
+    refDistance,
+    maxDistance: Math.max(refDistance, finite(desc.maxDistance, 24)),
+    rolloffFactor: Math.max(0, finite(desc.rolloffFactor, 1)),
+    distanceModel: ['linear', 'inverse', 'exponential'].includes(desc.distanceModel)
+      ? desc.distanceModel : 'inverse',
+    panningModel: desc.panningModel === 'equalpower' ? 'equalpower' : 'HRTF'
+  };
+}
+
 export function createEffect(desc = {}) {
   switch (desc.type) {
     case 'reverb':
@@ -46,6 +71,8 @@ export function createEffect(desc = {}) {
         Q: desc.Q ?? 1,
         gain: desc.gain ?? 0
       });
+    case 'panner':
+      return new Tone.Panner3D(resolvePannerOptions(desc));
     case 'gain':
       return new Tone.Gain(desc.gain ?? 1);
     case 'compressor':

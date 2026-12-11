@@ -213,6 +213,18 @@ export declare function loadSoundtrack(
   overrides?: Record<string, Partial<SoundtrackChannelDefinition>>
 ): LoadSoundtrackResult;
 
+
+export type FootstepSurface = 'carpet' | 'hardwood' | 'tile';
+export declare const FOOTSTEP_SURFACES: readonly FootstepSurface[];
+export interface FootstepOptions {
+  seed?: number;
+  velocity?: number;
+  volume?: number;
+}
+export declare function resolveFootstepSurface(fact: unknown): FootstepSurface | null;
+export declare function footstepPatch(surface: FootstepSurface, options?: FootstepOptions): InstrumentOptions;
+export declare function footstepPatchForFact(fact: unknown, options?: FootstepOptions): InstrumentOptions | null;
+
 /** The Tone.js namespace, re-exported for advanced usage. */
 export declare const Tone: any;
 
@@ -226,6 +238,10 @@ export interface SonanceApi {
   MidiUtils: MidiUtilsApi;
   loadSoundtrack: typeof loadSoundtrack;
   SonanceSceneManager: typeof SonanceSceneManager;
+  FOOTSTEP_SURFACES: typeof FOOTSTEP_SURFACES;
+  resolveFootstepSurface: typeof resolveFootstepSurface;
+  footstepPatch: typeof footstepPatch;
+  footstepPatchForFact: typeof footstepPatchForFact;
   Tone: any;
 }
 

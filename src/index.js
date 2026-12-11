@@ -14,6 +14,7 @@ import { Instrument } from './Instrument.js';
 import * as MidiUtils from './MidiUtils.js';
 import { loadSoundtrack } from './SoundtrackLoader.js';
 import { SonanceSceneManager } from './SonanceSceneManager.js';
+import { FOOTSTEP_SURFACES, resolveFootstepSurface, footstepPatch, footstepPatchForFact } from './footsteps.js';
 import * as Tone from 'tone';
 
 const Sonance = {
@@ -31,6 +32,10 @@ const Sonance = {
   MidiUtils,
   loadSoundtrack,
   SonanceSceneManager,
+  FOOTSTEP_SURFACES,
+  resolveFootstepSurface,
+  footstepPatch,
+  footstepPatchForFact,
 
   /** Tone.js library for advanced usage. */
   Tone
@@ -46,5 +51,9 @@ export {
   MidiUtils,
   loadSoundtrack,
   SonanceSceneManager,
+  FOOTSTEP_SURFACES,
+  resolveFootstepSurface,
+  footstepPatch,
+  footstepPatchForFact,
   Tone
 };
